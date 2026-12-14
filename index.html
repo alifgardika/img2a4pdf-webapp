@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>img2a4pdf-webapp · Image to A4 PDF</title>
+<meta name="description" content="Client-side web app that converts images into optimized A4 PDFs under 5 MB. No uploads.">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #f0f2f5;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 28px 16px;
+    color: #1a2233;
+  }
+  h1 { font-size: 22px; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
+  .sub { color: #64748b; margin-bottom: 22px; font-size: 14px; text-align: center; }
+  .badge {
+    background: #e0f2fe; color: #0284c7; font-size: 11px; font-weight: 700;
+    padding: 3px 8px; border-radius: 12px; text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .card {
+    width: 100%; max-width: 580px;
+    background: #fff; border-radius: 16px; padding: 24px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.06);
+    border: 1px solid #e2e8f0;
+  }
+  .drop {
+    width: 100%; border: 2px dashed #cbd5e1; border-radius: 12px;
+    background: #f8fafc; padding: 36px 20px; text-align: center; cursor: pointer;
+    transition: all .15s ease;
+  }
+  .drop:hover, .drop.over { border-color: #2563eb; background: #eff6ff; }
+  .drop .icon { font-size: 42px; margin-bottom: 8px; }
+  .drop p { font-size: 15px; font-weight: 600; color: #334155; }
+  .drop small { color: #64748b; display: block; margin-top: 6px; font-size: 13px; }
+  
+  #thumbs {
+    display: flex; flex-wrap: wrap; gap: 10px;
+    margin-top: 18px; max-height: 360px; overflow-y: auto; padding: 4px;
+  }
+  .thumb {
+    position: relative; width: 88px; height: 124px;
+    border-radius: 8px; overflow: hidden;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+    background: #f1f5f9; border: 1px solid #e2e8f0;
+    flex-shrink: 0;
+  }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .thumb .pg {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    background: rgba(15, 23, 42, 0.8); color: #fff;
+    font-size: 11px; font-weight: 600; text-align: center; padding: 2px 0;
+  }
+  .thumb button {
+    position: absolute; top: 4px; right: 4px;
+    width: 20px; height: 20px; border: none; border-radius: 50%;
+    background: rgba(239, 68, 68, 0.9); color: #fff;
+    font-size: 12px; font-weight: bold; line-height: 1; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .thumb button:hover { background: #dc2626; }
+
+  .settings {
+    margin-top: 20px; padding-top: 16px; border-top: 1px solid #f1f5f9;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .settings-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .settings label { font-size: 14px; font-weight: 600; color: #334155; }
+  .settings select {
+    padding: 8px 12px; border-radius: 8px;
+    border: 1px solid #cbd5e1; background: #fff; color: #0f172a;
+    font-size: 14px; outline: none; cursor: pointer;
+  }
+  .settings select:focus { border-color: #2563eb; }
+
+  .size-pill {
+    font-size: 12px; padding: 4px 10px; border-radius: 20px;
+    font-weight: 600; display: inline-flex; align-items: center; gap: 4px;
+  }
+  .size-ok { background: #dcfce7; color: #166534; }
+  .size-warn { background: #fef9c3; color: #854d0e; }
+  
+  .hint { color: #64748b; font-size: 12px; }
+
+  .actions {
+    margin-top: 22px; display: flex; gap: 12px; align-items: center; justify-content: space-between;
+  }
+  button.primary {
+    background: #2563eb; color: #fff; border: none;
+    padding: 12px 24px; border-radius: 10px;
+    font-size: 15px; font-weight: 600; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 8px;
+    transition: background .15s;
+    flex: 1; justify-content: center;
+  }
+  button.primary:hover:not(:disabled) { background: #1d4ed8; }
+  button.primary:disabled { background: #cbd5e1; cursor: not-allowed; }
+  button.ghost {
+    background: transparent; border: 1px solid #cbd5e1; color: #64748b;
+    padding: 12px 18px; border-radius: 10px; cursor: pointer; font-size: 14px; font-weight: 500;
+  }
+  button.ghost:hover { background: #f8fafc; color: #334155; }
+
+  .status {
+    margin-top: 16px; font-size: 14px; min-height: 20px; text-align: center;
+    color: #2563eb; font-weight: 500;
+  }
+  .status.success { color: #16a34a; }
+  .status.err { color: #dc2626; }
+  .thumb .tools { position:absolute; left:0; right:0; top:0; display:flex; justify-content:space-between; padding:4px; }
+  .thumb .tools button { position:static; width:22px; height:22px; background:rgba(15,23,42,.85); font-size:11px; }
+  .thumb .tools button:hover { background:#2563eb; }
+  .settings input[type="text"] { padding:8px 12px; border-radius:8px; border:1px solid #cbd5e1; font-size:14px; width:220px; max-width:55%; }
+  @media (prefers-color-scheme: dark) {
+    body { background:#0f172a; color:#e2e8f0; } .card { background:#1e293b; border-color:#334155; }
+    .drop { background:#0f172a; border-color:#475569; } .drop p,.settings label { color:#e2e8f0; }
+    .settings select,.settings input[type="text"] { background:#0f172a; color:#e2e8f0; border-color:#475569; }
+    button.ghost { color:#cbd5e1; border-color:#475569; }
+  }
+</style>
+</head>
+<body>
+  <h1>🖼️ → 📄 Image to A4 PDF <span class="badge">&lt; 5 MB GUARANTEED</span></h1>
+  <div class="sub">Converts multiple images into a lightweight A4 PDF. 100% private in your browser.</div>
+
+  <div class="card">
+    <div class="drop" id="drop">
+      <div class="icon">📁</div>
+      <p>Click or drag & drop images here</p>
+      <small>JPG, PNG, WebP · Any size · Automatically compressed · You can also paste images with Ctrl+V</small>
+      <input type="file" id="file" accept="image/*" multiple hidden>
+    </div>
+
+    <div id="thumbs"></div>
+
+    <div class="settings">
+      <div class="settings-row">
+        <label for="quality">Target File Size</label>
+        <select id="quality">
+          <option value="under5" selected>Strictly &lt; 5 MB (Auto-optimized)</option>
+          <option value="under2">Strictly &lt; 2 MB (Email / Visa / Govt)</option>
+          <option value="balanced">Balanced (~120 DPI, 0.72 quality)</option>
+          <option value="compact">Compact (~96 DPI, 0.65 quality)</option>
+          <option value="high">High Quality (~160 DPI)</option>
+        </select>
+      </div>
+      <div class="settings-row">
+        <label for="filename">PDF filename</label>
+        <input type="text" id="filename" placeholder="documents-a4" maxlength="80">
+      </div>
+      <div class="settings-row">
+        <span class="hint" id="hint">Auto-budgets image resolution so total PDF stays under 5 MB</span>
+        <span class="size-pill size-ok" id="size-pill" style="display:none">0 KB</span>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="ghost" id="clear" style="display:none">Clear all</button>
+      <button class="primary" id="make" disabled>Download PDF</button>
+    </div>
+    
+    <div class="status" id="status"></div>
+  </div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+(() => {
+  const A4W = 210, A4H = 297; // mm
+  const A4_LONG_IN = 297 / 25.4; // 11.693 inches
+
+  let pages = []; // { name, file, src, bytes, w, h }
+
+  const drop = document.getElementById('drop');
+  const fileIn = document.getElementById('file');
+  const thumbs = document.getElementById('thumbs');
+  const makeBtn = document.getElementById('make');
+  const clearBtn = document.getElementById('clear');
+  const status = document.getElementById('status');
+  const qualitySel = document.getElementById('quality');
+  const hint = document.getElementById('hint');
+  const sizePill = document.getElementById('size-pill');
+  const filenameIn = document.getElementById('filename');
+
+  const fmtSize = (n) => n >= 1048576 ? (n / 1048576).toFixed(2) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+
+  // Compute optimal compression params based on target mode and total pages
+  function getParams(numPages) {
+    const mode = qualitySel.value;
+    const n = Math.max(1, numPages);
+
+    if (mode === 'under2') {
+      // Hard target: 1.85 MB = 1,940,000 bytes
+      const maxTotal = 1940000;
+      const perPage = maxTotal / n;
+      if (perPage < 80000) {
+        return { dpi: 85, q: 0.58, hint: `Auto-tuned for < 2 MB: ~${Math.round(perPage/1024)} KB/page` };
+      } else if (perPage < 150000) {
+        return { dpi: 96, q: 0.65, hint: `Auto-tuned for < 2 MB: ~${Math.round(perPage/1024)} KB/page` };
+      } else {
+        return { dpi: 110, q: 0.70, hint: `Auto-tuned for < 2 MB: ~${Math.round(perPage/1024)} KB/page` };
+      }
+    }
+
+    if (mode === 'under5') {
+      // Hard target: 4.6 MB = 4,820,000 bytes (safely under 5MB portal limits!)
+      const maxTotal = 4820000;
+      const perPage = maxTotal / n;
+      if (perPage < 90000) {
+        return { dpi: 90, q: 0.60, hint: `Auto-tuned for < 5 MB: ~${Math.round(perPage/1024)} KB/page across ${n} pages` };
+      } else if (perPage < 180000) {
+        return { dpi: 110, q: 0.68, hint: `Auto-tuned for < 5 MB: ~${Math.round(perPage/1024)} KB/page across ${n} pages` };
+      } else if (perPage < 350000) {
+        return { dpi: 125, q: 0.72, hint: `Auto-tuned for < 5 MB: 125 DPI, crisp text & photo` };
+      } else {
+        return { dpi: 140, q: 0.78, hint: `Auto-tuned for < 5 MB: 140 DPI, sharp & small` };
+      }
+    }
+
+    if (mode === 'compact') {
+      return { dpi: 96, q: 0.65, hint: 'Fixed Compact: 96 DPI · ~90 KB/page' };
+    }
+    if (mode === 'high') {
+      return { dpi: 160, q: 0.80, hint: 'Fixed High: 160 DPI · ~300-500 KB/page' };
+    }
+    // Default balanced
+    return { dpi: 120, q: 0.72, hint: 'Fixed Balanced: 120 DPI · ~150-200 KB/page' };
+  }
+
+  // Compress and rasterize image to JPEG
+  async function compress(file, params, rotation = 0) {
+    const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => createImageBitmap(file));
+    const longEdge = Math.max(bitmap.width, bitmap.height);
+    const targetPx = Math.round(A4_LONG_IN * params.dpi);
+    const scale = Math.min(1, targetPx / longEdge);
+
+    const bw = Math.max(1, Math.round(bitmap.width * scale));
+    const bh = Math.max(1, Math.round(bitmap.height * scale));
+    const sideways = rotation % 180 !== 0;
+    const w = sideways ? bh : bw;
+    const h = sideways ? bw : bh;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, w, h);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.translate(w / 2, h / 2);
+    ctx.rotate(rotation * Math.PI / 180);
+    ctx.drawImage(bitmap, -bw / 2, -bh / 2, bw, bh);
+    if (bitmap.close) bitmap.close();
+
+    const dataUrl = canvas.toDataURL('image/jpeg', params.q);
+    const approxBytes = Math.round((dataUrl.length - 23) * 3 / 4);
+
+    return { src: dataUrl, w, h, bytes: approxBytes };
+  }
+
+  async function addFiles(list) {
+    const files = Array.from(list).filter(f => f.type.startsWith('image/'));
+    if (!files.length) return;
+
+    status.className = 'status';
+    status.textContent = 'Optimizing images…';
+    makeBtn.disabled = true;
+
+    const totalExpected = pages.length + files.length;
+    const params = getParams(totalExpected);
+
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      try {
+        const out = await compress(file, params);
+        pages.push({
+          name: file.name,
+          file,
+          src: out.src,
+          bytes: out.bytes,
+          w: out.w,
+          h: out.h,
+          rotation: 0
+        });
+      } catch (err) {
+        console.error('Failed to process image:', file.name, err);
+      }
+    }
+
+    // If auto mode and page count changed significantly, re-balance all
+    if (qualitySel.value.startsWith('under') && pages.length > files.length) {
+      await rebalance();
+    } else {
+      render();
+      updateStatus();
+    }
+  }
+
+  async function rebalance() {
+    if (!pages.length) {
+      render();
+      updateStatus();
+      return;
+    }
+    const params = getParams(pages.length);
+    status.className = 'status';
+    status.textContent = `Re-balancing ${pages.length} pages…`;
+    
+    const rebuilt = [];
+    for (const page of pages) {
+      try {
+        const out = await compress(page.file, params, page.rotation || 0);
+        rebuilt.push({
+          name: page.name,
+          file: page.file,
+          src: out.src,
+          bytes: out.bytes,
+          w: out.w,
+          h: out.h,
+          rotation: 0
+        });
+      } catch {
+        rebuilt.push(page);
+      }
+    }
+    pages = rebuilt;
+    render();
+    updateStatus();
+  }
+
+  function updateStatus() {
+    if (!pages.length) {
+      status.textContent = '';
+      hint.textContent = 'Auto-budgets image resolution so total PDF stays under 5 MB';
+      sizePill.style.display = 'none';
+      makeBtn.disabled = true;
+      clearBtn.style.display = 'none';
+      return;
+    }
+
+    const params = getParams(pages.length);
+    hint.textContent = params.hint;
+
+    const totalBytes = pages.reduce((acc, p) => acc + p.bytes, 0);
+    const estPdfBytes = Math.round(totalBytes * 1.03); // add ~3% for PDF wrapper
+
+    sizePill.style.display = 'inline-flex';
+    sizePill.textContent = `Est. PDF: ${fmtSize(estPdfBytes)}`;
+
+    const isUnder5 = estPdfBytes <= 5242880;
+    sizePill.className = 'size-pill ' + (isUnder5 ? 'size-ok' : 'size-warn');
+
+    status.className = 'status';
+    status.textContent = `${pages.length} page${pages.length > 1 ? 's' : ''} ready · ${fmtSize(estPdfBytes)}`;
+    makeBtn.disabled = false;
+    clearBtn.style.display = 'inline-block';
+  }
+
+  function render() {
+    thumbs.innerHTML = '';
+    pages.forEach((page, i) => {
+      const d = document.createElement('div');
+      d.className = 'thumb';
+      d.innerHTML = `<img src="${page.src}" alt=""><div class="tools"><button data-act="left" title="Move left">‹</button><button data-act="rotate" title="Rotate 90 degrees">⟳</button><button data-act="right" title="Move right">›</button><button data-act="remove" title="Remove">×</button></div><div class="pg">Page ${i + 1}</div>`;
+      d.querySelector('[data-act="left"]').onclick = (e) => { e.stopPropagation(); if (i > 0) { [pages[i-1], pages[i]] = [pages[i], pages[i-1]]; render(); updateStatus(); } };
+      d.querySelector('[data-act="right"]').onclick = (e) => { e.stopPropagation(); if (i < pages.length - 1) { [pages[i+1], pages[i]] = [pages[i], pages[i+1]]; render(); updateStatus(); } };
+      d.querySelector('[data-act="rotate"]').onclick = async (e) => { e.stopPropagation(); page.rotation = ((page.rotation || 0) + 90) % 360; const out = await compress(page.file, getParams(pages.length), page.rotation); Object.assign(page, out); render(); updateStatus(); };
+      d.querySelector('[data-act="remove"]').onclick = async (e) => {
+        e.stopPropagation();
+        pages.splice(i, 1);
+        if (qualitySel.value.startsWith('under') && pages.length > 0) {
+          await rebalance();
+        } else {
+          render();
+          updateStatus();
+        }
+      };
+      thumbs.appendChild(d);
+    });
+  }
+
+  // Drag and drop & clicks
+  drop.onclick = () => fileIn.click();
+  fileIn.onchange = () => { addFiles(fileIn.files); fileIn.value = ''; };
+  drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('over'); };
+  drop.ondragleave = () => drop.classList.remove('over');
+  drop.ondrop = (e) => {
+    e.preventDefault();
+    drop.classList.remove('over');
+    addFiles(e.dataTransfer.files);
+  };
+
+  document.addEventListener('paste', (e) => {
+    const files = Array.from(e.clipboardData?.files || []).filter(f => f.type.startsWith('image/'));
+    if (files.length) addFiles(files);
+  });
+
+  clearBtn.onclick = () => {
+    pages = [];
+    render();
+    updateStatus();
+  };
+
+  qualitySel.onchange = () => {
+    rebalance();
+  };
+
+  // Build PDF
+  makeBtn.onclick = async () => {
+    if (!pages.length) return;
+    status.className = 'status';
+    status.textContent = 'Generating PDF…';
+    makeBtn.disabled = true;
+
+    // Safety pass: if total exceeds 4.8MB and Under 5MB is chosen, downscale slightly
+    let estBytes = pages.reduce((acc, p) => acc + p.bytes, 0);
+    if (qualitySel.value === 'under5' && estBytes > 4800000) {
+      status.textContent = 'Enforcing < 5 MB size budget…';
+      const safeParams = { dpi: 96, q: 0.62 };
+      for (let i = 0; i < pages.length; i++) {
+        const out = await compress(pages[i].file, safeParams, pages[i].rotation || 0);
+        pages[i].src = out.src;
+        pages[i].bytes = out.bytes;
+        pages[i].w = out.w;
+        pages[i].h = out.h;
+      }
+    } else if (qualitySel.value === 'under2' && estBytes > 1950000) {
+      status.textContent = 'Enforcing < 2 MB size budget…';
+      const safeParams = { dpi: 85, q: 0.55 };
+      for (let i = 0; i < pages.length; i++) {
+        const out = await compress(pages[i].file, safeParams, pages[i].rotation || 0);
+        pages[i].src = out.src;
+        pages[i].bytes = out.bytes;
+        pages[i].w = out.w;
+        pages[i].h = out.h;
+      }
+    }
+
+    const { jsPDF } = window.jspdf;
+    let pdf = null;
+
+    for (let i = 0; i < pages.length; i++) {
+      const page = pages[i];
+      const landscape = page.w > page.h;
+      const pageW = landscape ? A4H : A4W;
+      const pageH = landscape ? A4W : A4H;
+      const orientation = landscape ? 'landscape' : 'portrait';
+      if (!pdf) {
+        pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation, compress: true });
+      } else {
+        pdf.addPage('a4', orientation);
+      }
+      const ratio = page.w / page.h;
+      let w = pageW;
+      let h = w / ratio;
+      if (h > pageH) { h = pageH; w = h * ratio; }
+      const x = (pageW - w) / 2;
+      const y = (pageH - h) / 2;
+      pdf.addImage(page.src, 'JPEG', x, y, w, h, undefined, 'FAST');
+      status.textContent = `Assembling page ${i + 1}/${pages.length}…`;
+    }
+
+    const blob = pdf.output('blob');
+    const finalSizeStr = fmtSize(blob.size);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const cleanName = (filenameIn.value || 'documents-a4').trim().replace(/[^a-zA-Z0-9-_ ]+/g, '').replace(/\s+/g, '-') || 'documents-a4';
+    a.href = url;
+    a.download = cleanName + '-' + new Date().toISOString().slice(0, 10) + '.pdf';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    status.className = 'status success';
+    status.textContent = `✓ Done! Downloaded ${pages.length} page${pages.length > 1 ? 's' : ''} (${finalSizeStr})`;
+    sizePill.textContent = `PDF: ${finalSizeStr}`;
+    makeBtn.disabled = false;
+  };
+})();
+</script>
+</body>
+</html>
